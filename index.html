@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Mis finanzas</title>
+<meta name="claude:search" content="Prototipo de finanzas personales en pesos chilenos. Registra ingresos, gastos fijos y variables, metas de ahorro y topes por categoría, con resumen mensual, alertas y sugerencias. Parecido a una app de presupuesto mensual.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f6f5;--sf:#fff;--tx:#14262b;--mu:#5d7076;--ln:#d9e2e0;--ac:#0f6b5c;--ac2:#e3f1ee;--wa:#b3541e;--wa2:#fbeadf;--ok:#0f6b5c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a1d;--sf:#17262a;--tx:#e6efed;--mu:#93a8ad;--ln:#2a3e43;--ac:#4cc3ac;--ac2:#1b3a37;--wa:#f09a62;--wa2:#3a2619;--ok:#4cc3ac}}
+:root[data-theme="dark"]{--bg:#0f1a1d;--sf:#17262a;--tx:#e6efed;--mu:#93a8ad;--ln:#2a3e43;--ac:#4cc3ac;--ac2:#1b3a37;--wa:#f09a62;--wa2:#3a2619;--ok:#4cc3ac}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 40px}
+h1{font:700 22px/1.2 Georgia,"Times New Roman",serif;margin:0 0 12px}
+h2{font:600 17px/1.3 Georgia,serif;margin:22px 0 8px}
+nav{display:flex;gap:6px;margin-bottom:14px}
+nav button{flex:1;padding:10px 4px;border:1px solid var(--ln);background:var(--sf);color:var(--tx);border-radius:10px;font:inherit;font-size:14px}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.mes{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.mes button{width:40px;height:40px;border-radius:10px;border:1px solid var(--ln);background:var(--sf);color:var(--tx);font-size:18px}
+.mes b{text-transform:capitalize}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kp div{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:10px}
+.kp small{display:block;color:var(--mu);font-size:12px}
+.kp strong{font-size:16px;word-break:break-all}
+.libre strong{color:var(--ok)}.libre.neg strong{color:var(--wa)}
+.box{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.bar{height:8px;background:var(--ac2);border-radius:4px;margin:6px 0 2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac)}
+.bar.over i{background:var(--wa)}
+.tip{background:var(--wa2);border-left:4px solid var(--wa);padding:10px 12px;border-radius:8px;margin-bottom:8px;font-size:14px}
+.tip.ok{background:var(--ac2);border-color:var(--ac)}
+form,.f{display:grid;gap:8px}
+input,select{width:100%;padding:11px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+.btn{padding:11px;border:0;border-radius:10px;background:var(--ac);color:#fff;font:inherit;font-weight:600}
+.x{border:0;background:none;color:var(--mu);font-size:18px;padding:4px 8px}
+.mu{color:var(--mu);font-size:13px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.neg{color:var(--wa)}.pos{color:var(--ok)}
+</style></head><body><main>
+<h1>Mis finanzas</h1>
+<nav id="nav"></nav>
+<div id="app"></div>
+</main>
+<script>
+const CATS=['Supermercado','Vivienda','Cuentas','Transporte','Salud','Ocio','Suscripciones','Otros'];
+const $=s=>document.querySelector(s);
+const clp=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('es-CL');
+const uid=()=>Math.random().toString(36).slice(2,9);
+let S={tx:[],rec:[],goals:[],lim:{}};
+try{const r=localStorage.getItem('finanzas-v1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem('finanzas-v1',JSON.stringify(S))}catch(e){}};
+let tab='res',d=new Date(),ym=d.getFullYear()*12+d.getMonth();
+const key=()=>{const y=Math.floor(ym/12),m=ym%12;return y+'-'+String(m+1).padStart(2,'0')};
+const nombreMes=()=>new Date(Math.floor(ym/12),ym%12,1).toLocaleDateString('es-CL',{month:'long',year:'numeric'});
+const today=()=>new Date().toISOString().slice(0,10);
+function items(){const k=key();return [...S.rec.map(r=>({...r,fijo:1})),...S.tx.filter(t=>t.date.startsWith(k))]}
+function calc(){const it=items();let inc=0,gas=0,cat={},fij=0;
+it.forEach(t=>{if(t.type==='ingreso')inc+=t.amount;else{gas+=t.amount;cat[t.cat]=(cat[t.cat]||0)+t.amount;if(t.fijo)fij+=t.amount}});
+return{inc,gas,cat,fij,libre:inc-gas}}
+function mesesHasta(f){if(!f)return 1;const[y,m]=f.split('-').map(Number);const n=new Date();return Math.max(1,(y-n.getFullYear())*12+(m-1-n.getMonth())+1)}
+function render(){
+$('#nav').innerHTML=[['res','Resumen'],['mov','Movimientos'],['met','Metas']].map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';render()">${l}</button>`).join('');
+$('#app').innerHTML=(tab==='res'?vRes():tab==='mov'?vMov():vMet());}
+function mesNav(){return `<div class="mes"><button onclick="ym--;render()" aria-label="Mes anterior">‹</button><b>${nombreMes()}</b><button onclick="ym++;render()" aria-label="Mes siguiente">›</button></div>`}
+function vRes(){const c=calc();
+let tips='';
+Object.entries(S.lim).forEach(([k,v])=>{if(v>0&&(c.cat[k]||0)>v)tips+=`<div class="tip">Superaste tu tope en ${k} por ${clp(c.cat[k]-v)}.</div>`});
+if(c.inc>0&&c.fij/c.inc>0.6)tips+=`<div class="tip">Tus gastos fijos son el ${Math.round(c.fij/c.inc*100)}% de tus ingresos. Revisa suscripciones y cuentas que puedas renegociar.</div>`;
+const top=Object.entries(c.cat).sort((a,b)=>b[1]-a[1])[0];
+if(top&&c.gas>0)tips+=`<div class="tip ok">Tu mayor gasto es ${top[0]}: ${clp(top[1])} (${Math.round(top[1]/c.gas*100)}% del total).</div>`;
+const need=S.goals.reduce((s,g)=>s+Math.max(0,g.target-g.saved)/mesesHasta(g.date),0);
+if(S.goals.length)tips+=c.libre>=need?`<div class="tip ok">Te sobran ${clp(c.libre)} y tus metas piden ${clp(need)} al mes. Vas bien.</div>`:`<div class="tip">Tus metas piden ${clp(need)} al mes y este mes te quedan ${clp(c.libre)}. Falta ${clp(need-c.libre)}: recorta una categoría o mueve la fecha de una meta.</div>`;
+if(!tips)tips='<div class="tip ok">Agrega ingresos, gastos y topes para ver sugerencias.</div>';
+const mx=Math.max(1,...Object.values(c.cat),...Object.values(S.lim));
+const cats=CATS.filter(k=>c.cat[k]||S.lim[k]).map(k=>{const v=c.cat[k]||0,l=S.lim[k]||0,o=l&&v>l;
+return `<div class="box"><div class="row"><span>${k}</span><b class="${o?'neg':''}">${clp(v)}${l?' / '+clp(l):''}</b></div><div class="bar ${o?'over':''}"><i style="width:${Math.min(100,v/(l||mx)*100)}%"></i></div></div>`}).join('')||'<p class="mu">Aún no hay gastos este mes.</p>';
+return mesNav()+`<div class="kp"><div><small>Ingresos</small><strong>${clp(c.inc)}</strong></div><div><small>Gastos</small><strong>${clp(c.gas)}</strong></div><div class="libre ${c.libre<0?'neg':''}"><small>Te queda</small><strong>${clp(c.libre)}</strong></div></div>
+<h2>Sugerencias</h2>${tips}<h2>Gasto por categoría</h2>${cats}
+<h2>Tope mensual por categoría</h2><div class="box f"><div class="g2"><select id="lc">${CATS.map(k=>`<option>${k}</option>`).join('')}</select><input id="lv" type="number" inputmode="numeric" placeholder="Monto máximo"></div><button class="btn" onclick="setLim()">Guardar tope</button></div>`}
+function setLim(){const v=+$('#lv').value;S.lim[$('#lc').value]=v>0?v:0;save();render()}
+function vMov(){const k=key();
+const tx=S.tx.filter(t=>t.date.startsWith(k)).sort((a,b)=>b.date.localeCompare(a.date));
+const li=(a,fn)=>a.map(t=>`<div class="box row"><div><div>${t.desc||t.cat}</div><div class="mu">${t.cat}${t.date?' · '+t.date.slice(8)+'/'+t.date.slice(5,7):''}</div></div><div class="row"><b class="${t.type==='ingreso'?'pos':''}">${t.type==='ingreso'?'+':'-'}${clp(t.amount).replace('-','')}</b><button class="x" onclick="${fn}('${t.id}')" aria-label="Eliminar">×</button></div></div>`).join('')||'<p class="mu">Nada por aquí todavía.</p>';
+const sel=`<select id="%tp"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select><select id="%ct">${CATS.map(c=>`<option>${c}</option>`).join('')}<option>Sueldo</option></select>`;
+return mesNav()+`<h2>Agregar movimiento</h2><div class="box f"><div class="g2">${sel.replace(/%/g,'m')}</div><input id="md" placeholder="Descripción (opcional)"><div class="g2"><input id="ma" type="number" inputmode="numeric" placeholder="Monto en CLP"><input id="mf" type="date" value="${today()}"></div><button class="btn" onclick="addTx()">Agregar</button></div>${li(tx,'delTx')}
+<h2>Ingresos y gastos fijos (cada mes)</h2><div class="box f"><div class="g2">${sel.replace(/%/g,'r')}</div><input id="rd" placeholder="Ej: arriendo, sueldo, Netflix"><input id="ra" type="number" inputmode="numeric" placeholder="Monto mensual en CLP"><button class="btn" onclick="addRec()">Agregar fijo</button></div>${li(S.rec,'delRec')}`}
+function addTx(){const a=+$('#ma').value;if(!(a>0))return;S.tx.push({id:uid(),type:$('#mtp').value,cat:$('#mct').value,desc:$('#md').value,amount:a,date:$('#mf').value||today()});save();render()}
+function addRec(){const a=+$('#ra').value;if(!(a>0))return;S.rec.push({id:uid(),type:$('#rtp').value,cat:$('#rct').value,desc:$('#rd').value,amount:a});save();render()}
+const delTx=i=>{S.tx=S.tx.filter(t=>t.id!==i);save();render()};
+const delRec=i=>{S.rec=S.rec.filter(t=>t.id!==i);save();render()};
+function vMet(){
+const g=S.goals.map(g=>{const p=Math.min(100,g.saved/g.target*100),m=mesesHasta(g.date),n=Math.max(0,g.target-g.saved)/m;
+return `<div class="box"><div class="row"><b>${g.name}</b><button class="x" onclick="delGoal('${g.id}')" aria-label="Eliminar meta">×</button></div><div class="bar"><i style="width:${p}%"></i></div><div class="mu">${clp(g.saved)} de ${clp(g.target)} (${Math.round(p)}%)${g.date?' · meta '+g.date:''}</div><div style="margin:6px 0">${n>0?`Para llegar, aparta <b>${clp(n)}</b> al mes.`:'Meta cumplida.'}</div><div class="g2"><input id="s${g.id}" type="number" inputmode="numeric" placeholder="Sumar ahorro"><button class="btn" onclick="addSav('${g.id}')">Sumar</button></div></div>`}).join('')||'<p class="mu">Crea tu primera meta, por ejemplo un fondo de emergencia o un viaje.</p>';
+return `<h2>Metas de ahorro</h2>${g}<h2>Nueva meta</h2><div class="box f"><input id="gn" placeholder="Nombre (ej: Viaje al sur)"><div class="g2"><input id="gt" type="number" inputmode="numeric" placeholder="Monto objetivo"><input id="gm" type="month"></div><button class="btn" onclick="addGoal()">Crear meta</button></div>`}
+function addGoal(){const t=+$('#gt').value,n=$('#gn').value.trim();if(!(t>0)||!n)return;S.goals.push({id:uid(),name:n,target:t,saved:0,date:$('#gm').value});save();render()}
+function addSav(i){const v=+$('#s'+i).value;if(!(v>0))return;const g=S.goals.find(x=>x.id===i);g.saved+=v;save();render()}
+const delGoal=i=>{S.goals=S.goals.filter(g=>g.id!==i);save();render()};
+render();
+</script></body></html>
