@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Mis finanzas</title>
-<meta name="claude:search" content="Prototipo de finanzas personales en pesos chilenos. Registra ingresos, gastos fijos y variables, metas de ahorro y topes por categoría, con resumen mensual, alertas y sugerencias, y el total mensual de peajes de autopista por auto (lee boletas en PDF o foto), los aportes de ahorro a cada meta y las cuatro tarjetas de crédito con compras en cuotas y la plata apartada para pagarlas. Parecido a una app de presupuesto mensual.">
+<meta name="claude:search" content="Prototipo de finanzas personales en pesos chilenos. Registra ingresos, gastos fijos y variables, metas de ahorro y topes por categoría, con resumen mensual, alertas y sugerencias, y el total mensual de peajes de autopista por auto (lee boletas en PDF o foto y muestra lo que paga cada patente), los aportes de ahorro a cada meta y las cuatro tarjetas de crédito con compras en cuotas y la plata apartada para pagarlas. Parecido a una app de presupuesto mensual.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f6f5;--sf:#fff;--tx:#14262b;--mu:#5d7076;--ln:#d9e2e0;--ac:#0f6b5c;--ac2:#e3f1ee;--wa:#b3541e;--wa2:#fbeadf;--ok:#0f6b5c}
@@ -37,6 +37,7 @@ input,select{width:100%;padding:11px;border:1px solid var(--ln);border-radius:10
 .mu{color:var(--mu);font-size:13px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .neg{color:var(--wa)}.pos{color:var(--ok)}
+.tb{width:100%;border-collapse:collapse;font-size:14px}.tb td,.tb th{padding:8px 6px;border-bottom:1px solid var(--ln);text-align:right}.tb td:first-child,.tb th:first-child{text-align:left}.tb th{color:var(--mu);font-weight:600;font-size:12px}
 </style></head><body><main>
 <h1>Mis finanzas</h1>
 <nav id="nav"></nav>
@@ -104,14 +105,17 @@ function addSav(i){const v=+$('#s'+i).value;if(!(v>0))return;const g=S.goals.fin
 const delGoal=i=>{S.goals=S.goals.filter(g=>g.id!==i);save();render()};
 const VIAS=['Vespucio Norte','Vespucio Sur','Costanera Norte','Autopista Central','Ruta Pass','Otra'];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function vAut(){const k=key(),L=S.aut.filter(a=>a.mes===k),cn=S.cars.map(esc);
+function vAut(){const k=key(),L=S.aut.filter(a=>a.mes===k),cn=S.cars.map(esc),pn=S.cars.map((c,i)=>esc(S.pat[i]||c));
 const t=[L.reduce((s,a)=>s+a.a1,0),L.reduce((s,a)=>s+a.a2,0)],r=L.reduce((s,a)=>s+a.rec,0);
-const lis=L.map(a=>`<div class="box row"><div><div>${a.via}</div><div class="mu">${cn[0]} ${clp(a.a1)} · ${cn[1]} ${clp(a.a2)}${a.rec?' · recargos '+clp(a.rec):''}</div></div><button class="x" onclick="delAut('${a.id}')" aria-label="Eliminar">×</button></div>`).join('')||'<p class="mu">Aún no hay boletas de autopista este mes.</p>';
-return mesNav()+`<div class="kp"><div><small>${cn[0]}</small><strong>${clp(t[0])}</strong></div><div><small>${cn[1]}</small><strong>${clp(t[1])}</strong></div><div><small>Recargos</small><strong class="${r?'neg':''}">${clp(r)}</strong></div></div>
+const lis=L.map(a=>`<div class="box row"><div><div>${a.via}</div><div class="mu">${pn[0]} ${clp(a.a1)} · ${pn[1]} ${clp(a.a2)}${a.rec?' · recargos '+clp(a.rec):''}</div></div><button class="x" onclick="delAut('${a.id}')" aria-label="Eliminar">×</button></div>`).join('')||'<p class="mu">Aún no hay boletas de autopista este mes.</p>';
+return mesNav()+`<div class="kp"><div><small>${pn[0]}</small><strong>${clp(t[0])}</strong></div><div><small>${pn[1]}</small><strong>${clp(t[1])}</strong></div><div><small>Recargos</small><strong class="${r?'neg':''}">${clp(r)}</strong></div></div>
 ${r?`<div class="tip" style="margin-top:8px">Pagaste ${clp(r)} en intereses y cobranza. Pagar a tiempo o activar el pago automático los evita.</div>`:''}
-<h2>Boletas del mes</h2>${lis}
-<h2>Leer boleta (PDF o foto)</h2><div class="box f"><input id="bf" type="file" accept="application/pdf,image/*" onchange="leerBoleta(this.files[0])"><div id="bst" class="mu">${S.pat[0]&&S.pat[1]?'Elige el archivo. Se lee en tu equipo y no se sube a ningún lado.':'Primero guarda las patentes de tus autos (más abajo).'}</div></div><h2>Agregar boleta de autopista</h2><div class="box f"><div class="g2"><select id="av">${VIAS.map(v=>`<option>${v}</option>`).join('')}</select><input id="am" type="month" value="${k}"></div><div class="g2"><input id="a1" type="number" inputmode="numeric" placeholder="${cn[0]} (CLP)"><input id="a2" type="number" inputmode="numeric" placeholder="${cn[1]} (CLP)"></div><input id="ar" type="number" inputmode="numeric" placeholder="Intereses y cobranza (opcional)"><button class="btn" onclick="addAut()">Agregar boleta</button></div>
+<h2>Por pagar este mes, por patente</h2>${tablaAut(L,pn,t,r)}<h2>Boletas del mes</h2>${lis}
+<h2>Leer boleta (PDF o foto)</h2><div class="box f"><input id="bf" type="file" accept="application/pdf,image/*" onchange="leerBoleta(this.files[0])"><div id="bst" class="mu">${S.pat[0]&&S.pat[1]?'Elige el archivo. Se lee en tu equipo y no se sube a ningún lado.':'Primero guarda las patentes de tus autos (más abajo).'}</div></div><h2>Agregar boleta de autopista</h2><div class="box f"><div class="g2"><select id="av">${VIAS.map(v=>`<option>${v}</option>`).join('')}</select><input id="am" type="month" value="${k}"></div><div class="g2"><input id="a1" type="number" inputmode="numeric" placeholder="${pn[0]} (CLP)"><input id="a2" type="number" inputmode="numeric" placeholder="${pn[1]} (CLP)"></div><input id="ar" type="number" inputmode="numeric" placeholder="Intereses y cobranza (opcional)"><button class="btn" onclick="addAut()">Agregar boleta</button></div>
 <h2>Tus autos (nombre y patente)</h2><div class="box f"><div class="g2"><input id="c1" value="${cn[0]}"><input id="c2" value="${cn[1]}"></div><div class="g2"><input id="p1" placeholder="Patente 1" value="${esc(S.pat[0])}"><input id="p2" placeholder="Patente 2" value="${esc(S.pat[1])}"></div><button class="btn" onclick="setCars()">Guardar</button></div>`}
+function tablaAut(L,pn,t,r){if(!L.length)return'<p class="mu">Cuando agregues boletas, aquí verás lo que debe pagar cada patente.</p>';
+const R=L.map(a=>`<tr><td>${a.via}</td><td>${clp(a.a1)}</td><td>${clp(a.a2)}</td><td>${clp(a.a1+a.a2)}</td></tr>`).join('');
+return `<div class="box" style="overflow-x:auto"><table class="tb"><tr><th>Autopista</th><th>${pn[0]}</th><th>${pn[1]}</th><th>Total</th></tr>${R}${r?`<tr><td>Recargos</td><td></td><td></td><td>${clp(r)}</td></tr>`:''}<tr style="font-weight:700"><td>A pagar</td><td>${clp(t[0])}</td><td>${clp(t[1])}</td><td>${clp(t[0]+t[1]+r)}</td></tr></table></div>`}
 function addAut(){const a1=Math.round(+$('#a1').value||0),a2=Math.round(+$('#a2').value||0),rec=Math.round(+$('#ar').value||0);if(a1+a2+rec<=0)return;const mes=$('#am').value||key();S.aut.push({id:uid(),via:$('#av').value,mes,a1,a2,rec});const[y,m]=mes.split('-').map(Number);ym=y*12+m-1;save();render()}
 function setCars(){S.cars=[$('#c1').value.trim()||'Auto 1',$('#c2').value.trim()||'Auto 2'];S.pat=[$('#p1').value.replace(/\s/g,'').toUpperCase(),$('#p2').value.replace(/\s/g,'').toUpperCase()];save();render()}
 const delAut=i=>{S.aut=S.aut.filter(a=>a.id!==i);save();render()};
@@ -140,6 +144,6 @@ const L=(pdf?await pdfLineas(f):await ocrLineas(f)).map(x=>x.replace(/\s+/g,' ')
 const monto=p=>L.filter(l=>rePat(p).test(l)).reduce((s,l)=>{const n=nums(l.replace(rePat(p),' '));return s+(n.length?(sum?n.reduce((a,b)=>a+b,0):n[n.length-1]):0)},0);
 const rec=L.filter(l=>/inter[eé]s|cobranza/i.test(l)).reduce((s,l)=>{const n=nums(l);return s+(n.length?n[n.length-1]:0)},0);
 const a1=monto(P[0]),a2=monto(P[1]);if(v)$('#av').value=v[0];$('#a1').value=Math.round(a1)||'';$('#a2').value=Math.round(a2)||'';$('#ar').value=Math.round(rec)||'';
-st(a1+a2>0?'Listo'+(v?' · '+v[0]:'')+'. Revisa los montos y toca Agregar boleta.':'No encontré las patentes en esta boleta. Puedes anotar los montos a mano.')}catch(e){st('No pude leer el archivo ('+(e&&e.message?e.message:'error')+'). Anota los montos a mano.')}}
+st(a1+a2>0?(v?'Autopista: '+v[0]:'No reconocí la autopista, elígela en la lista')+'. Revisa los montos y toca Agregar boleta.':'No encontré las patentes en esta boleta. Puedes anotar los montos a mano.')}catch(e){st('No pude leer el archivo ('+(e&&e.message?e.message:'error')+'). Anota los montos a mano.')}}
 render();
 </script></body></html>
