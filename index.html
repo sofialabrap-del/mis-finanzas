@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Mis finanzas</title>
-<meta name="claude:search" content="Prototipo de finanzas personales en pesos chilenos. Registra ingresos, gastos fijos y variables, metas de ahorro y topes por categoría, con resumen mensual, alertas y sugerencias, y el total mensual de peajes de autopista por auto, los aportes de ahorro a cada meta y las cuatro tarjetas de crédito con compras en cuotas y la plata apartada para pagarlas. Parecido a una app de presupuesto mensual.">
+<meta name="claude:search" content="Prototipo de finanzas personales en pesos chilenos. Registra ingresos, gastos fijos y variables, metas de ahorro y topes por categoría, con resumen mensual, alertas y sugerencias, y el total mensual de peajes de autopista por auto (lee boletas en PDF o foto), los aportes de ahorro a cada meta y las cuatro tarjetas de crédito con compras en cuotas y la plata apartada para pagarlas. Parecido a una app de presupuesto mensual.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f6f5;--sf:#fff;--tx:#14262b;--mu:#5d7076;--ln:#d9e2e0;--ac:#0f6b5c;--ac2:#e3f1ee;--wa:#b3541e;--wa2:#fbeadf;--ok:#0f6b5c}
@@ -47,7 +47,7 @@ const CATS=['Vivienda','Cuentas básicas','Celulares','Seguros','Supermercado','
 const $=s=>document.querySelector(s);
 const clp=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('es-CL');
 const uid=()=>Math.random().toString(36).slice(2,9);
-let S={tx:[],rec:[],goals:[],lim:{},aut:[],cars:['Auto 1','Auto 2'],cp:[],paid:{}};
+let S={tx:[],rec:[],goals:[],lim:{},aut:[],cars:['Auto 1','Auto 2'],cp:[],paid:{},pat:['','']};
 try{const r=localStorage.getItem('finanzas-v1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem('finanzas-v1',JSON.stringify(S))}catch(e){}};
 let tab='res',d=new Date(),ym=d.getFullYear()*12+d.getMonth();
@@ -60,7 +60,7 @@ it.forEach(t=>{if(t.type==='ingreso')inc+=t.amount;else if(t.type==='ahorro')aho
 return{inc,gas,aho,cat,fij,libre:inc-gas-aho}}
 function mesesHasta(f){if(!f)return 1;const[y,m]=f.split('-').map(Number);const n=new Date();return Math.max(1,(y-n.getFullYear())*12+(m-1-n.getMonth())+1)}
 function render(){
-$('#nav').innerHTML=[['res','Resumen'],['mov','Movimientos'],['tar','Tarjetas'],['aut','Autopistas'],['met','Metas']].map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';render()">${l}</button>`).join('');
+$('#nav').innerHTML=[['res','Resumen'],['mov','Movimientos'],['tar','Tarjetas'],['aut','Autopistas'],['met','Ahorro']].map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';render()">${l}</button>`).join('');
 $('#app').innerHTML=(tab==='res'?vRes():tab==='mov'?vMov():tab==='aut'?vAut():tab==='tar'?vTar():vMet());}
 function mesNav(){return `<div class="mes"><button onclick="ym--;render()" aria-label="Mes anterior">‹</button><b>${nombreMes()}</b><button onclick="ym++;render()" aria-label="Mes siguiente">›</button></div>`}
 function vRes(){const c=calc();
@@ -81,9 +81,9 @@ ${vTarjRes()}<h2>Sugerencias</h2>${tips}<h2>Gasto por categoría</h2>${cats}
 function setLim(){const v=+$('#lv').value;S.lim[$('#lc').value]=v>0?v:0;save();render()}
 function vMov(){const k=key();
 const tx=S.tx.filter(t=>t.date.startsWith(k)).sort((a,b)=>b.date.localeCompare(a.date));
-const li=(a,fn)=>a.map(t=>`<div class="box row"><div><div>${t.desc||t.cat}</div><div class="mu">${t.cat}${t.date?' · '+t.date.slice(8)+'/'+t.date.slice(5,7):''}${t.tarjeta?' · tarjeta'+(t.ap?', apartado':'')+(t.pagada?', pagada':''):''}</div></div><div class="row"><b class="${t.type==='ingreso'?'pos':''}">${t.type==='ingreso'?'+':'-'}${clp(t.amount).replace('-','')}</b><button class="x" onclick="${fn}('${t.id}')" aria-label="Eliminar">×</button></div></div>`).join('')||'<p class="mu">Nada por aquí todavía.</p>';
+const li=(a,fn)=>a.map(t=>`<div class="box row"><div><div>${t.desc||t.cat}</div><div class="mu">${t.cat}${t.tarjeta?' · tarjeta'+(t.ap?', apartado':'')+(t.pagada?', pagada':''):''}</div></div><div class="row"><b class="${t.type==='ingreso'?'pos':''}">${t.type==='ingreso'?'+':'-'}${clp(t.amount).replace('-','')}</b><button class="x" onclick="${fn}('${t.id}')" aria-label="Eliminar">×</button></div></div>`).join('')||'<p class="mu">Nada por aquí todavía.</p>';
 const sel=`<select id="%tp"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select><select id="%ct">${CATS.map(c=>`<option>${c}</option>`).join('')}<option>Sueldo</option></select>`;
-return mesNav()+`<h2>Agregar movimiento</h2><div class="box f"><div class="g2"><select id="mtp" onchange="swType()"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option><option value="ahorro">Ahorro</option></select><select id="mct">${CATS.map(c=>`<option>${c}</option>`).join('')}<option>Sueldo</option></select><select id="mgl" style="display:none">${S.goals.length?S.goals.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join(''):'<option value="">Crea una meta primero</option>'}</select></div><input id="md" placeholder="Descripción (opcional)"><div class="g2"><input id="ma" type="number" inputmode="numeric" placeholder="Monto en CLP"><input id="mf" type="date" value="${today()}"></div><button class="btn" onclick="addTx()">Agregar</button></div>${li(tx,'delTx')}
+return mesNav()+`<h2>Agregar movimiento</h2><div class="box f"><div class="g2"><select id="mtp" onchange="swType()"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option><option value="ahorro">Ahorro</option></select><select id="mct">${CATS.map(c=>`<option>${c}</option>`).join('')}<option>Sueldo</option></select><select id="mgl" style="display:none">${S.goals.length?S.goals.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join(''):'<option value="">Crea una meta primero</option>'}</select></div><input id="md" placeholder="Descripción (opcional)"><div class="g2"><input id="ma" type="number" inputmode="numeric" placeholder="Monto en CLP"><input id="mf" type="month" value="${k}"></div><button class="btn" onclick="addTx()">Agregar</button></div>${li(tx,'delTx')}
 <h2>Ingresos y gastos fijos (cada mes)</h2><div class="box f"><div class="g2">${sel.replace(/%/g,'r')}</div><input id="rd" placeholder="Ej: arriendo, sueldo, Netflix"><input id="ra" type="number" inputmode="numeric" placeholder="Monto mensual en CLP"><button class="btn" onclick="addRec()">Agregar fijo</button></div>${li(S.rec,'delRec')}`}
 function swType(){const tp=$('#mtp').value,a=tp==='ahorro';$('#mct').style.display=a?'none':'';$('#mgl').style.display=a?'':'none'}
 function tarj(){const u=S.tx.filter(t=>t.tarjeta&&!t.pagada),tot=u.reduce((s,t)=>s+t.amount,0),ap=u.filter(t=>t.ap).reduce((s,t)=>s+t.amount,0);return{n:u.length,tot,ap,falta:tot-ap}}
@@ -91,7 +91,7 @@ function pagarTarj(){S.tx.forEach(t=>{if(t.tarjeta)t.pagada=true});save();render
 function vTarj(){const x=tarj();if(!x.n)return'';return `<h2>Tarjeta de crédito</h2><div class="box"><div class="row"><span>Por pagar</span><b>${clp(x.tot)}</b></div><div class="row"><span>Apartado en tu otra cuenta</span><b class="pos">${clp(x.ap)}</b></div><div class="row"><span>Falta apartar</span><b class="${x.falta>0?'neg':'pos'}">${clp(x.falta)}</b></div><button class="btn" style="width:100%;margin-top:8px" onclick="pagarTarj()">Ya pagué la tarjeta (marca todo como pagado)</button></div>`}
 function addTx(){const a=+$('#ma').value,tp=$('#mtp').value;if(!(a>0))return;
 if(tp==='ahorro'){const g=S.goals.find(x=>x.id===$('#mgl').value);if(!g)return;g.saved+=a;S.tx.push({id:uid(),type:'ahorro',goal:g.id,cat:'Ahorro: '+g.name,desc:$('#md').value,amount:a,date:$('#mf').value||today()})}
-else{S.tx.push({id:uid(),type:tp,cat:$('#mct').value,desc:$('#md').value,amount:a,date:$('#mf').value||today()})}save();render()}
+else{S.tx.push({id:uid(),type:tp,cat:$('#mct').value,desc:$('#md').value,amount:a,date:$('#mf').value||today()})}if($('#mf').value)ym=mIdx($('#mf').value);save();render()}
 function addRec(){const a=+$('#ra').value;if(!(a>0))return;S.rec.push({id:uid(),type:$('#rtp').value,cat:$('#rct').value,desc:$('#rd').value,amount:a});save();render()}
 const delTx=i=>{const t=S.tx.find(x=>x.id===i);if(t&&t.type==='ahorro'){const g=S.goals.find(x=>x.id===t.goal);if(g)g.saved=Math.max(0,g.saved-t.amount)}S.tx=S.tx.filter(t=>t.id!==i);save();render()};
 const delRec=i=>{S.rec=S.rec.filter(t=>t.id!==i);save();render()};
@@ -110,10 +110,10 @@ const lis=L.map(a=>`<div class="box row"><div><div>${a.via}</div><div class="mu"
 return mesNav()+`<div class="kp"><div><small>${cn[0]}</small><strong>${clp(t[0])}</strong></div><div><small>${cn[1]}</small><strong>${clp(t[1])}</strong></div><div><small>Recargos</small><strong class="${r?'neg':''}">${clp(r)}</strong></div></div>
 ${r?`<div class="tip" style="margin-top:8px">Pagaste ${clp(r)} en intereses y cobranza. Pagar a tiempo o activar el pago automático los evita.</div>`:''}
 <h2>Boletas del mes</h2>${lis}
-<h2>Agregar boleta de autopista</h2><div class="box f"><div class="g2"><select id="av">${VIAS.map(v=>`<option>${v}</option>`).join('')}</select><input id="am" type="month" value="${k}"></div><div class="g2"><input id="a1" type="number" inputmode="numeric" placeholder="${cn[0]} (CLP)"><input id="a2" type="number" inputmode="numeric" placeholder="${cn[1]} (CLP)"></div><input id="ar" type="number" inputmode="numeric" placeholder="Intereses y cobranza (opcional)"><button class="btn" onclick="addAut()">Agregar boleta</button></div>
-<h2>Nombres de tus autos</h2><div class="box f"><div class="g2"><input id="c1" value="${cn[0]}"><input id="c2" value="${cn[1]}"></div><button class="btn" onclick="setCars()">Guardar nombres</button></div>`}
+<h2>Leer boleta (PDF o foto)</h2><div class="box f"><input id="bf" type="file" accept="application/pdf,image/*" onchange="leerBoleta(this.files[0])"><div id="bst" class="mu">${S.pat[0]&&S.pat[1]?'Elige el archivo. Se lee en tu equipo y no se sube a ningún lado.':'Primero guarda las patentes de tus autos (más abajo).'}</div></div><h2>Agregar boleta de autopista</h2><div class="box f"><div class="g2"><select id="av">${VIAS.map(v=>`<option>${v}</option>`).join('')}</select><input id="am" type="month" value="${k}"></div><div class="g2"><input id="a1" type="number" inputmode="numeric" placeholder="${cn[0]} (CLP)"><input id="a2" type="number" inputmode="numeric" placeholder="${cn[1]} (CLP)"></div><input id="ar" type="number" inputmode="numeric" placeholder="Intereses y cobranza (opcional)"><button class="btn" onclick="addAut()">Agregar boleta</button></div>
+<h2>Tus autos (nombre y patente)</h2><div class="box f"><div class="g2"><input id="c1" value="${cn[0]}"><input id="c2" value="${cn[1]}"></div><div class="g2"><input id="p1" placeholder="Patente 1" value="${esc(S.pat[0])}"><input id="p2" placeholder="Patente 2" value="${esc(S.pat[1])}"></div><button class="btn" onclick="setCars()">Guardar</button></div>`}
 function addAut(){const a1=Math.round(+$('#a1').value||0),a2=Math.round(+$('#a2').value||0),rec=Math.round(+$('#ar').value||0);if(a1+a2+rec<=0)return;const mes=$('#am').value||key();S.aut.push({id:uid(),via:$('#av').value,mes,a1,a2,rec});const[y,m]=mes.split('-').map(Number);ym=y*12+m-1;save();render()}
-function setCars(){S.cars=[$('#c1').value.trim()||'Auto 1',$('#c2').value.trim()||'Auto 2'];save();render()}
+function setCars(){S.cars=[$('#c1').value.trim()||'Auto 1',$('#c2').value.trim()||'Auto 2'];S.pat=[$('#p1').value.replace(/\s/g,'').toUpperCase(),$('#p2').value.replace(/\s/g,'').toUpperCase()];save();render()}
 const delAut=i=>{S.aut=S.aut.filter(a=>a.id!==i);save();render()};
 const CARDS=[{id:'bch',n:'Banco de Chile',c:'#2f6fd6'},{id:'fal',n:'Falabella',c:'#2e9b4f'},{id:'san',n:'Santander',c:'#d33a3a'},{id:'cen',n:'Cencosud',c:'#d9a400'}];
 const mIdx=m=>{const[y,n]=m.split('-').map(Number);return y*12+n-1};
@@ -127,5 +127,19 @@ return mesNav()+`<div class='kp'><div><small>Por pagar</small><strong>${clp(tot)
 function addCp(){const a=Math.round(+$('#pa').value||0);if(a<=0)return;const n=Math.max(1,Math.round(+$('#pn').value||1)),mes=$('#pm').value||key();S.cp.push({id:uid(),card:$('#pc').value,cat:$('#pk').value,desc:$('#pd').value,amount:a,n,mes,ap:!!$('#pp').value});ym=mIdx(mes);save();render()}
 const delCp=i=>{S.cp=S.cp.filter(p=>p.id!==i);save();render()};
 const togPaid=id=>{const k=id+'-'+key();S.paid[k]=!S.paid[k];save();render()};
+const lib=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('carga'));document.head.appendChild(s)});
+const st=t=>{const e=$('#bst');if(e)e.textContent=t};
+const nums=s=>(s.match(/\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g)||[]).map(x=>parseFloat(x.replace(/\./g,'').replace(',','.')));
+const rePat=p=>new RegExp(p.split('').join('\\s?'),'i');
+const VD=[['Vespucio Norte',/vespucio\s*norte|vespucionorte/i],['Vespucio Sur',/vespucio\s*sur|vespuciosur/i],['Costanera Norte',/costanera\s*norte|costaneranorte/i],['Autopista Central',/autopista\s*central/i],['Ruta Pass',/ruta\s*pass|rutapass/i]];
+async function pdfLineas(f){const U='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';await lib(U+'pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=U+'pdf.worker.min.js';const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,L=[];for(let p=1;p<=doc.numPages;p++){const c=await(await doc.getPage(p)).getTextContent(),R={};c.items.forEach(it=>{const y=Math.round(it.transform[5]/3);(R[y]=R[y]||[]).push({x:it.transform[4],t:it.str})});Object.keys(R).map(Number).sort((a,b)=>b-a).forEach(y=>L.push(R[y].sort((a,b)=>a.x-b.x).map(o=>o.t).join(' ')))}return L}
+async function ocrLineas(f){await lib('https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.5/tesseract.min.js');const r=await Tesseract.recognize(f,'spa',{logger:m=>{if(m.status==='recognizing text')st('Leyendo la foto... '+Math.round(m.progress*100)+'%')}});return r.data.text.split('\n')}
+async function leerBoleta(f){if(!f)return;const P=S.pat;if(!P[0]||!P[1]){st('Primero guarda las patentes de tus autos (más abajo).');return}
+try{st('Leyendo la boleta...');const pdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+const L=(pdf?await pdfLineas(f):await ocrLineas(f)).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean),T=L.join('\n'),v=VD.find(d=>d[1].test(T)),sum=v&&v[0]==='Vespucio Norte';
+const monto=p=>L.filter(l=>rePat(p).test(l)).reduce((s,l)=>{const n=nums(l.replace(rePat(p),' '));return s+(n.length?(sum?n.reduce((a,b)=>a+b,0):n[n.length-1]):0)},0);
+const rec=L.filter(l=>/inter[eé]s|cobranza/i.test(l)).reduce((s,l)=>{const n=nums(l);return s+(n.length?n[n.length-1]:0)},0);
+const a1=monto(P[0]),a2=monto(P[1]);if(v)$('#av').value=v[0];$('#a1').value=Math.round(a1)||'';$('#a2').value=Math.round(a2)||'';$('#ar').value=Math.round(rec)||'';
+st(a1+a2>0?'Listo'+(v?' · '+v[0]:'')+'. Revisa los montos y toca Agregar boleta.':'No encontré las patentes en esta boleta. Puedes anotar los montos a mano.')}catch(e){st('No pude leer el archivo ('+(e&&e.message?e.message:'error')+'). Anota los montos a mano.')}}
 render();
 </script></body></html>
