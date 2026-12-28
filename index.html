@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Mis finanzas</title>
-<meta name="claude:search" content="Prototipo de finanzas personales en pesos chilenos. Registra ingresos, gastos fijos y variables, metas de ahorro y topes por categoría, con resumen mensual, alertas y sugerencias, y el total mensual de peajes de autopista por auto (lee boletas en PDF o foto y muestra lo que paga cada patente), los aportes de ahorro a cada meta y las cuatro tarjetas de crédito con compras en cuotas y la plata apartada para pagarlas. Parecido a una app de presupuesto mensual.">
+<meta name="claude:search" content="Prototipo de finanzas personales en pesos chilenos. Registra ingresos, gastos fijos y variables, metas de ahorro y topes por categoría, con resumen mensual, alertas y sugerencias, y el total mensual de peajes de autopista por auto (lee boletas en PDF o foto y muestra lo que paga cada patente), los aportes de ahorro a cada meta y las cuatro tarjetas de crédito con compras en cuotas y la plata apartada para pagarlas. Parecido a una app de presupuesto mensual, con ingreso por correo y datos compartidos en la nube.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f6f5;--sf:#fff;--tx:#14262b;--mu:#5d7076;--ln:#d9e2e0;--ac:#0f6b5c;--ac2:#e3f1ee;--wa:#b3541e;--wa2:#fbeadf;--ok:#0f6b5c}
@@ -39,7 +39,7 @@ input,select{width:100%;padding:11px;border:1px solid var(--ln);border-radius:10
 .neg{color:var(--wa)}.pos{color:var(--ok)}
 .tb{width:100%;border-collapse:collapse;font-size:14px}.tb td,.tb th{padding:8px 6px;border-bottom:1px solid var(--ln);text-align:right}.tb td:first-child,.tb th:first-child{text-align:left}.tb th{color:var(--mu);font-weight:600;font-size:12px}
 </style></head><body><main>
-<h1>Mis finanzas</h1>
+<h1>Mis finanzas</h1><div id="cbar" class="mu" style="margin-bottom:10px"></div>
 <nav id="nav"></nav>
 <div id="app"></div>
 </main>
@@ -50,7 +50,7 @@ const clp=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('es-CL');
 const uid=()=>Math.random().toString(36).slice(2,9);
 let S={tx:[],rec:[],goals:[],lim:{},aut:[],cars:['Auto 1','Auto 2'],cp:[],paid:{},pat:['','']};
 try{const r=localStorage.getItem('finanzas-v1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
-const save=()=>{try{localStorage.setItem('finanzas-v1',JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem('finanzas-v1',JSON.stringify(S))}catch(e){}queuePush()};
 let tab='res',d=new Date(),ym=d.getFullYear()*12+d.getMonth();
 const key=()=>{const y=Math.floor(ym/12),m=ym%12;return y+'-'+String(m+1).padStart(2,'0')};
 const nombreMes=()=>new Date(Math.floor(ym/12),ym%12,1).toLocaleDateString('es-CL',{month:'long',year:'numeric'});
@@ -60,7 +60,7 @@ function calc(){const it=items();let inc=0,gas=0,aho=0,cat={},fij=0;
 it.forEach(t=>{if(t.type==='ingreso')inc+=t.amount;else if(t.type==='ahorro')aho+=t.amount;else{gas+=t.amount;cat[t.cat]=(cat[t.cat]||0)+t.amount;if(t.fijo)fij+=t.amount}});
 return{inc,gas,aho,cat,fij,libre:inc-gas-aho}}
 function mesesHasta(f){if(!f)return 1;const[y,m]=f.split('-').map(Number);const n=new Date();return Math.max(1,(y-n.getFullYear())*12+(m-1-n.getMonth())+1)}
-function render(){
+function render(){if(cloud.view){$('#nav').innerHTML='';$('#app').innerHTML=cloud.view==='login'?vLogin():vSetup();cbar();return}cbar();
 $('#nav').innerHTML=[['res','Resumen'],['mov','Movimientos'],['tar','Tarjetas'],['aut','Autopistas'],['met','Ahorro']].map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';render()">${l}</button>`).join('');
 $('#app').innerHTML=(tab==='res'?vRes():tab==='mov'?vMov():tab==='aut'?vAut():tab==='tar'?vTar():vMet());}
 function mesNav(){return `<div class="mes"><button onclick="ym--;render()" aria-label="Mes anterior">‹</button><b>${nombreMes()}</b><button onclick="ym++;render()" aria-label="Mes siguiente">›</button></div>`}
@@ -151,5 +151,30 @@ const monto=p=>L.filter(l=>rePat(p).test(l)).reduce((s,l)=>{const n=nums(l.repla
 const rec=L.filter(l=>/inter[eé]s|cobranza/i.test(l)).reduce((s,l)=>{const n=nums(l);return s+(n.length?n[n.length-1]:0)},0);
 const a1=monto(P[0]),a2=monto(P[1]);if(v)$('#av').value=v[0];else $('#av').value='Otra';swVia();$('#a1').value=Math.round(a1)||'';$('#a2').value=Math.round(a2)||'';$('#ar').value=Math.round(rec)||'';
 st(a1+a2>0?(v?'Autopista: '+v[0]:'No reconocí la autopista, escribe su nombre')+'. Revisa los montos y toca Agregar boleta.':'No encontré las patentes en esta boleta. Puedes anotar los montos a mano.')}catch(e){st('No pude leer el archivo ('+(e&&e.message?e.message:'error')+'). Anota los montos a mano.')}}
-render();
+const SB_URL='https://fhzhremcnccmbvqnagtu.supabase.co',SB_KEY='sb_publishable_yyoPWjpwVZQnlJvm7CrlAQ_HtZIX5kI';
+const cloud={on:false,view:'',id:null,ts:null,me:'',msg:'',busy:false,dirty:false};
+let sb=null,pt=null;
+const defS=()=>({tx:[],rec:[],goals:[],lim:{},aut:[],cars:['Auto 1','Auto 2'],cp:[],paid:{},pat:['','']});
+const tr=m=>/Invalid login/i.test(m)?'Correo o clave incorrectos.':/already registered/i.test(m)?'Ese correo ya tiene cuenta, toca Entrar.':m;
+function cbar(){const e=$('#cbar');if(!e)return;e.innerHTML=cloud.on?`Nube: ${esc(cloud.msg||'sincronizado')} · ${esc(cloud.me)} · <a href='#' onclick='salir();return false'>Salir</a>`:(cloud.view?'':`Modo local: los datos están solo en este equipo. <a href='#' onclick='conectar();return false'>Conectar a la nube</a>`)}
+const cst=t=>{cloud.msg=t;cbar()};
+function vLogin(){return `<h2>Entrar</h2><div class='box f'><input id='le' type='email' placeholder='Correo' autocomplete='email'><input id='lp' type='password' placeholder='Clave (mínimo 6 caracteres)' autocomplete='current-password'><button class='btn' onclick='entrar()'>Entrar</button><button class='btn' style='background:var(--sf);color:var(--tx);border:1px solid var(--ln)' onclick='crearCta()'>Crear cuenta</button><div id='lst' class='mu'></div></div><div class='mu'><a href='#' onclick='usarLocal();return false'>Usar solo en este equipo</a></div>`}
+function vSetup(){return `<h2>Crear tu hogar</h2><div class='box f'><div class='mu'>Los datos que tienes en este equipo se suben a la nube y los verán solo estos dos correos. Si tu pareja ya creó el hogar, usa el mismo correo con el que ella te registró.</div><input id='pe' type='email' placeholder='Correo de tu pareja'><button class='btn' onclick='crearHogar()'>Crear hogar</button><div id='lst' class='mu'></div></div>`}
+function queuePush(){if(!cloud.on)return;cloud.dirty=true;clearTimeout(pt);pt=setTimeout(push,700)}
+async function push(){if(!cloud.on||cloud.busy)return;cloud.busy=true;cloud.dirty=false;cst('guardando...');
+try{const r=await sb.from('hogar').update({data:S,updated_at:new Date().toISOString()}).eq('id',cloud.id).eq('updated_at',cloud.ts).select('updated_at');if(r.error)throw r.error;if(!r.data.length){cloud.busy=false;await pull(true);return}cloud.ts=r.data[0].updated_at;cst('guardado')}catch(e){cst('sin conexión, se guardó solo en este equipo')}
+cloud.busy=false;if(cloud.dirty)queuePush()}
+async function pull(conf){if(!cloud.on)return;try{const r=await sb.from('hogar').select('data,updated_at').eq('id',cloud.id).single();if(r.error)throw r.error;if(r.data.updated_at!==cloud.ts){S=Object.assign(defS(),r.data.data);cloud.ts=r.data.updated_at;try{localStorage.setItem('finanzas-v1',JSON.stringify(S))}catch(e){}render();cst(conf?'se cargó una versión más nueva; repite tu último cambio':'actualizado')}else cst('sincronizado')}catch(e){cst('sin conexión')}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cloud.on&&!cloud.dirty&&!cloud.busy)pull(false)});
+async function loadHogar(){try{const r=await sb.from('hogar').select('id,data,updated_at').limit(1);if(r.error)throw r.error;cloud.view='';if(r.data.length){const h=r.data[0],ok=h.data&&Array.isArray(h.data.tx);cloud.id=h.id;cloud.ts=h.updated_at;if(ok){S=Object.assign(defS(),h.data);try{localStorage.setItem('finanzas-v1',JSON.stringify(S))}catch(e){}}cloud.on=true;cst('sincronizado');render();if(!ok)queuePush()}else{cloud.view='setup';render()}}catch(e){cloud.view='';cloud.on=false;render();cst('no se pudo leer la nube: '+e.message)}}
+async function entrarOk(s){cloud.me=(s.user.email||'').toLowerCase();await loadHogar()}
+async function entrar(){const m=$('#lst');m.textContent='Entrando...';const r=await sb.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(r.error){m.textContent=tr(r.error.message);return}await entrarOk(r.data.session)}
+async function crearCta(){const m=$('#lst'),e=$('#le').value.trim(),p=$('#lp').value;if(!e||p.length<6){m.textContent='Escribe tu correo y una clave de al menos 6 caracteres.';return}const r=await sb.auth.signUp({email:e,password:p});if(r.error){m.textContent=tr(r.error.message);return}if(r.data.session)await entrarOk(r.data.session);else m.textContent='Revisa tu correo para confirmar la cuenta y luego toca Entrar.'}
+async function crearHogar(){const p=$('#pe').value.trim().toLowerCase(),m=$('#lst');if(!/^\S+@\S+\.\S+$/.test(p)){m.textContent='Escribe el correo de tu pareja.';return}const r=await sb.from('hogar').insert({emails:[cloud.me,p],data:S}).select('id,updated_at').single();if(r.error){m.textContent='No se pudo crear: '+r.error.message;return}cloud.id=r.data.id;cloud.ts=r.data.updated_at;cloud.on=true;cloud.view='';cst('sincronizado');render()}
+async function salir(){await sb.auth.signOut();cloud.on=false;cloud.view='login';render()}
+function usarLocal(){try{localStorage.setItem('finanzas-local','1')}catch(e){}cloud.view='';cloud.on=false;render()}
+function conectar(){try{localStorage.removeItem('finanzas-local')}catch(e){}boot()}
+async function boot(){let loc=false;try{loc=!!localStorage.getItem('finanzas-local')}catch(e){}if(loc){render();return}
+try{if(!sb){await lib('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js');sb=supabase.createClient(SB_URL,SB_KEY)}const r=await sb.auth.getSession();if(r.data.session)await entrarOk(r.data.session);else{cloud.view='login';render()}}catch(e){cloud.view='';render()}}
+boot();
 </script></body></html>
