@@ -39,7 +39,7 @@ input,select{width:100%;padding:11px;border:1px solid var(--ln);border-radius:10
 .neg{color:var(--wa)}.pos{color:var(--ok)}
 .tb{width:100%;border-collapse:collapse;font-size:14px}.tb td,.tb th{padding:8px 6px;border-bottom:1px solid var(--ln);text-align:right}.tb td:first-child,.tb th:first-child{text-align:left}.tb th{color:var(--mu);font-weight:600;font-size:12px}
 </style></head><body><main>
-<h1>Mis finanzas</h1><div id="cbar" class="mu" style="margin-bottom:10px"></div>
+<h1>Mis finanzas <small class="mu" style="font:12px system-ui">v5</small></h1><div id="cbar" class="mu" style="margin-bottom:10px"></div>
 <nav id="nav"></nav>
 <div id="app"></div>
 </main>
@@ -137,7 +137,7 @@ function swAp(){$('#po').style.display=$('#pp').value==='otro'?'':'none'}
 function expBk(){const b=new Blob([JSON.stringify(S)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='respaldo-finanzas-'+today()+'.json';document.body.appendChild(a);a.click();a.remove()}
 function impBk(f){if(!f)return;const r=new FileReader(),m=t=>{const e=$('#bkst');if(e)e.textContent=t};r.onload=()=>{try{const n=Object.assign({tx:[],rec:[],goals:[],lim:{},aut:[],cars:['Auto 1','Auto 2'],cp:[],paid:{},pat:['','']},JSON.parse(r.result));if(!['tx','rec','goals','aut','cp'].every(k=>Array.isArray(n[k])))throw 0;S=n;save();render();m('Respaldo cargado.')}catch(e){m('Ese archivo no es un respaldo válido.')}};r.readAsText(f)}
 const togPaid=id=>{const k=id+'-'+key();S.paid[k]=!S.paid[k];save();render()};
-const lib=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('no se pudo cargar '+u.split('/').pop()));document.head.appendChild(s)});
+const lib=u=>new Promise((ok,no)=>{const s=document.createElement('script'),tm=setTimeout(()=>no(new Error('tardó demasiado en cargar '+u.split('/').pop())),12000);s.src=u;s.onload=()=>{clearTimeout(tm);ok()};s.onerror=()=>{clearTimeout(tm);no(new Error('no se pudo cargar '+u.split('/').pop()))};document.head.appendChild(s)});
 const st=t=>{const e=$('#bst');if(e)e.textContent=t};
 const nums=s=>(s.match(/\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g)||[]).map(x=>parseFloat(x.replace(/\./g,'').replace(',','.')));
 const rePat=p=>new RegExp(p.split('').join('\\s?'),'i');
@@ -173,8 +173,8 @@ async function crearCta(){const m=$('#lst'),e=$('#le').value.trim(),p=$('#lp').v
 async function crearHogar(){const p=$('#pe').value.trim().toLowerCase(),m=$('#lst');if(!/^\S+@\S+\.\S+$/.test(p)){m.textContent='Escribe el correo de tu pareja.';return}const r=await sb.from('hogar').insert({emails:[cloud.me,p],data:S}).select('id,updated_at').single();if(r.error){m.textContent='No se pudo crear: '+r.error.message;return}cloud.id=r.data.id;cloud.ts=r.data.updated_at;cloud.on=true;cloud.view='';cst('sincronizado');render()}
 async function salir(){await sb.auth.signOut();cloud.on=false;cloud.view='login';render()}
 function usarLocal(){try{localStorage.setItem('finanzas-local','1')}catch(e){}cloud.view='';cloud.on=false;render()}
-function conectar(){cloud.err='';try{localStorage.removeItem('finanzas-local')}catch(e){}boot()}
+function conectar(){cloud.err='';const e=$('#cbar');if(e)e.textContent='Conectando...';try{localStorage.removeItem('finanzas-local')}catch(e){}boot()}
 async function boot(){let loc=false;try{loc=!!localStorage.getItem('finanzas-local')}catch(e){}if(loc){render();return}
-try{if(!sb){await lib('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js');sb=supabase.createClient(SB_URL,SB_KEY)}const r=await sb.auth.getSession();if(r.data.session)await entrarOk(r.data.session);else{cloud.view='login';render()}}catch(e){cloud.view='';cloud.err=(e&&e.message)||'error';render()}}
+try{if(!sb){await lib('supabase.js');sb=supabase.createClient(SB_URL,SB_KEY)}const r=await sb.auth.getSession();if(r.data.session)await entrarOk(r.data.session);else{cloud.view='login';render()}}catch(e){cloud.view='';cloud.err=(e&&e.message)||'error';render()}}
 boot();
 </script></body></html>
