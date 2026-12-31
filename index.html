@@ -39,7 +39,7 @@ input,select{width:100%;padding:11px;border:1px solid var(--ln);border-radius:10
 .neg{color:var(--wa)}.pos{color:var(--ok)}
 .tb{width:100%;border-collapse:collapse;font-size:14px}.tb td,.tb th{padding:8px 6px;border-bottom:1px solid var(--ln);text-align:right}.tb td:first-child,.tb th:first-child{text-align:left}.tb th{color:var(--mu);font-weight:600;font-size:12px}
 </style></head><body><main>
-<h1>Mis finanzas <small class="mu" style="font:12px system-ui">v5</small></h1><div id="cbar" class="mu" style="margin-bottom:10px"></div>
+<h1>Mis finanzas <small class="mu" style="font:12px system-ui">v6</small></h1><div id="cbar" class="mu" style="margin-bottom:10px"></div>
 <nav id="nav"></nav>
 <div id="app"></div>
 </main>
@@ -156,7 +156,7 @@ const cloud={on:false,view:'',id:null,ts:null,me:'',msg:'',busy:false,dirty:fals
 let sb=null,pt=null;
 const defS=()=>({tx:[],rec:[],goals:[],lim:{},aut:[],cars:['Auto 1','Auto 2'],cp:[],paid:{},pat:['','']});
 const tr=m=>/Invalid login/i.test(m)?'Correo o clave incorrectos.':/already registered/i.test(m)?'Ese correo ya tiene cuenta, toca Entrar.':m;
-function cbar(){const e=$('#cbar');if(!e)return;e.innerHTML=cloud.on?`Nube: ${esc(cloud.msg||'sincronizado')} · ${esc(cloud.me)} · <a href='#' onclick='salir();return false'>Salir</a>`:(cloud.view?'':`Modo local: los datos están solo en este equipo${cloud.err?' ('+esc(cloud.err)+')':''}. <a href='#' onclick='conectar();return false'>Conectar a la nube</a>`)}
+function cbar(){const e=$('#cbar');if(!e)return;e.innerHTML=cloud.on?`Nube: ${esc(cloud.msg||'sincronizado')} · ${esc(cloud.me)} · <a href='#' onclick='salir();return false'>Salir</a>`:(cloud.view?'':`Modo local: los datos están solo en este equipo${cloud.err?' ('+esc(cloud.err)+')':''}. <a href='#' onclick='conectar();return false'>Conectar a la nube</a>${cloud.me?` · <a href='#' onclick='salir();return false'>Cerrar sesión</a>`:''}`)}
 const cst=t=>{cloud.msg=t;cbar()};
 function vLogin(){return `<h2>Entrar</h2><div class='box f'><input id='le' type='email' placeholder='Correo' autocomplete='email'><input id='lp' type='password' placeholder='Clave (mínimo 6 caracteres)' autocomplete='current-password'><button class='btn' onclick='entrar()'>Entrar</button><button class='btn' style='background:var(--sf);color:var(--tx);border:1px solid var(--ln)' onclick='crearCta()'>Crear cuenta</button><div id='lst' class='mu'></div></div><div class='mu'><a href='#' onclick='usarLocal();return false'>Usar solo en este equipo</a></div>`}
 function vSetup(){return `<h2>Crear tu hogar</h2><div class='box f'><div class='mu'>Los datos que tienes en este equipo se suben a la nube y los verán solo estos dos correos. Si tu pareja ya creó el hogar, usa el mismo correo con el que ella te registró.</div><input id='pe' type='email' placeholder='Correo de tu pareja'><button class='btn' onclick='crearHogar()'>Crear hogar</button><div id='lst' class='mu'></div></div>`}
@@ -166,7 +166,7 @@ try{const r=await sb.from('hogar').update({data:S,updated_at:new Date().toISOStr
 cloud.busy=false;if(cloud.dirty)queuePush()}
 async function pull(conf){if(!cloud.on)return;try{const r=await sb.from('hogar').select('data,updated_at').eq('id',cloud.id).single();if(r.error)throw r.error;if(r.data.updated_at!==cloud.ts){S=Object.assign(defS(),r.data.data);cloud.ts=r.data.updated_at;try{localStorage.setItem('finanzas-v1',JSON.stringify(S))}catch(e){}render();cst(conf?'se cargó una versión más nueva; repite tu último cambio':'actualizado')}else cst('sincronizado')}catch(e){cst('sin conexión')}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cloud.on&&!cloud.dirty&&!cloud.busy)pull(false)});
-async function loadHogar(){try{const r=await sb.from('hogar').select('id,data,updated_at').limit(1);if(r.error)throw r.error;cloud.view='';if(r.data.length){const h=r.data[0],ok=h.data&&Array.isArray(h.data.tx);cloud.id=h.id;cloud.ts=h.updated_at;if(ok){S=Object.assign(defS(),h.data);try{localStorage.setItem('finanzas-v1',JSON.stringify(S))}catch(e){}}cloud.on=true;cst('sincronizado');render();if(!ok)queuePush()}else{cloud.view='setup';render()}}catch(e){cloud.view='';cloud.on=false;render();cst('no se pudo leer la nube: '+e.message)}}
+async function loadHogar(){try{const r=await sb.from('hogar').select('id,data,updated_at').limit(1);if(r.error)throw r.error;cloud.view='';if(r.data.length){const h=r.data[0],ok=h.data&&Array.isArray(h.data.tx);cloud.id=h.id;cloud.ts=h.updated_at;if(ok){S=Object.assign(defS(),h.data);try{localStorage.setItem('finanzas-v1',JSON.stringify(S))}catch(e){}}cloud.on=true;cst('sincronizado');render();if(!ok)queuePush()}else{cloud.view='setup';render()}}catch(e){cloud.view='';cloud.on=false;cloud.err='no se pudo leer la nube: '+((e&&e.message)||'error');render()}}
 async function entrarOk(s){cloud.me=(s.user.email||'').toLowerCase();await loadHogar()}
 async function entrar(){const m=$('#lst');m.textContent='Entrando...';const r=await sb.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(r.error){m.textContent=tr(r.error.message);return}await entrarOk(r.data.session)}
 async function crearCta(){const m=$('#lst'),e=$('#le').value.trim(),p=$('#lp').value;if(!e||p.length<6){m.textContent='Escribe tu correo y una clave de al menos 6 caracteres.';return}const r=await sb.auth.signUp({email:e,password:p});if(r.error){m.textContent=tr(r.error.message);return}if(r.data.session)await entrarOk(r.data.session);else m.textContent='Revisa tu correo para confirmar la cuenta y luego toca Entrar.'}
@@ -174,6 +174,7 @@ async function crearHogar(){const p=$('#pe').value.trim().toLowerCase(),m=$('#ls
 async function salir(){await sb.auth.signOut();cloud.on=false;cloud.view='login';render()}
 function usarLocal(){try{localStorage.setItem('finanzas-local','1')}catch(e){}cloud.view='';cloud.on=false;render()}
 function conectar(){cloud.err='';const e=$('#cbar');if(e)e.textContent='Conectando...';try{localStorage.removeItem('finanzas-local')}catch(e){}boot()}
+window.addEventListener('unhandledrejection',e=>{cloud.err=String((e.reason&&e.reason.message)||e.reason||'error');cbar()});
 async function boot(){let loc=false;try{loc=!!localStorage.getItem('finanzas-local')}catch(e){}if(loc){render();return}
 try{if(!sb){await lib('supabase.js');sb=supabase.createClient(SB_URL,SB_KEY)}const r=await sb.auth.getSession();if(r.data.session)await entrarOk(r.data.session);else{cloud.view='login';render()}}catch(e){cloud.view='';cloud.err=(e&&e.message)||'error';render()}}
 boot();
